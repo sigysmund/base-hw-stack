@@ -1,0 +1,9 @@
+header:
+  version: 1
+
+machine: qemuarm-multiboot
+
+repos:
+  base-stack:
+    layers:
+      layers/boards/meta-qemu-multiboot-update:

@@ -1,0 +1,9 @@
+build/*
+work/*
+mirror/*
+!**/.gitkeep
+.vscode/
+.env
+*.pyc
+*.pyo
+*.sqlite

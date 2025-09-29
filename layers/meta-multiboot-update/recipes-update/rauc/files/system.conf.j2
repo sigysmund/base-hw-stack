@@ -1,0 +1,32 @@
+[system]
+compatible={{ product_name }}
+data-directory={{ data_directory }}
+bootloader={{ bootloader }}
+{{ extra_bootloader_options }}
+
+[log.readable]
+filename = rauc-history.log
+
+[keyring]
+path=/etc/rauc/ca.cert.pem
+
+
+{{ bootloader_slot_conf }}
+
+
+[slot.recovery.0]
+device={{ recovery_rootfs_device }}
+type=raw
+readonly=true
+
+
+[slot.system.0]
+device={{ system_rootfs_device }}
+type=ext4
+bootname=A
+
+
+[slot.system.1]
+device={{ system_rootfs_b_device }}
+type=ext4
+bootname=B

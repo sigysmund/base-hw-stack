@@ -1,0 +1,5 @@
+header:
+  version: 1
+  includes:
+    - conf/common/kas.project.yml
+    - layers/boards/meta-qemu-multiboot-update/conf/kas.meta-qemux86-64-multiboot-update.yml

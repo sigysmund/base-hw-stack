@@ -1,0 +1,6 @@
+header:
+  version: 1
+  includes:
+    - conf/common/kas.project.yml
+    - layers/bootloaders/meta-imx/conf/kas.meta-imx.yml
+    - layers/kernels/meta-linux-imx/conf/kas.meta-linux-imx.yml

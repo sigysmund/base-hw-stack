@@ -1,0 +1,4 @@
+header:
+  version: 1
+  includes:
+    - conf/common/kas.project.yml

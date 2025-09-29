@@ -1,0 +1,120 @@
+# -------------------
+# Sets up a deterministic and failsafe filesystem based on a read-only rootfs.
+# -------------------
+#
+# It assumes a persistent memory location outside of the rootfs to be mounted
+# for all writable areas where changes shall persist over a powercycle.
+#
+# If the mounting of this external persistent space fails, a volatile filesystem
+# is provided instead.
+#
+# The persistent memory device must be specified using the FS_PERSISTENT_DEVICE
+# variable.
+
+FS_PERSISTENT_DEVICE[doc] = "Defines the memory device to be used for persistent data. Attention: Must be a basic /dev/* path!"
+FS_SOFTWARE_MODE[doc]     = "Defines the software mode the system is running in - useful to separate data between system and recovery data. Defaults to 'system'."
+FS_PARTITION_TYPE[doc]    = "Type of partition used for the persistent filesystem. Defaults to 'ext4'."
+
+FS_SOFTWARE_MODE   ?= "system"
+FS_PARTITION_TYPE  ?= "ext4"
+
+python() {
+    dev_path = d.getVar("FS_PERSISTENT_DEVICE", True)
+    if dev_path == "" or "/dev/" not in dev_path:
+        bb.fatal("Variable 'FS_PERSISTENT_DEVICE' not set properly!")
+}
+
+SRC_URI += " \
+    file://usr/sbin/pre-init.j2 \
+"
+
+S = "${WORKDIR}/sources-unpack"
+
+# Install guaranteed mountpoints and directories
+# -----
+FILES:${PN} += " \
+    ${localstatedir}/* \
+"
+
+do_install() {
+    install -d ${D}${localstatedir}/mounts/persistent
+    install -d ${D}${localstatedir}/volatile-overlays
+
+    install -d ${D}${localstatedir}/persistent/private
+    install -d ${D}${localstatedir}/persistent/shared
+}
+
+# Install the pre-init script
+# -----
+
+inherit templating
+
+FILES:${PN} += " \
+    ${sbindir}/${FS_PRE_INIT_NAME} \
+"
+
+PRE_INIT_TEMPLATE_PATH = "${S}/usr/sbin/pre-init.j2"
+
+python do_patch() {
+    params = { 
+        "original_init_name" : d.getVar('FS_ORIGINAL_INIT_NAME', True), 
+        "persistent_device" : d.getVar('FS_PERSISTENT_DEVICE', True),
+        "partition_type" : d.getVar('FS_PARTITION_TYPE', True),
+        "software_mode" : d.getVar('FS_SOFTWARE_MODE', True),
+        "root_home" : d.getVar('ROOT_HOME', True),
+    }
+    render_template(d.getVar('PRE_INIT_TEMPLATE_PATH', True), params)
+}
+
+do_install:append() {
+    install -d ${D}${sbindir}
+    install -m 0775 ${S}/usr/sbin/pre-init ${D}${sbindir}/${FS_PRE_INIT_NAME}
+
+    install -d ${D}${sysconfdir}/systemd/system/systemd-networkd-wait-online.service.d
+}
+
+SRC_URI += " \
+    file://override.conf \
+    file://defaults.conf \
+    file://usr/bin/initialize-filesystem.sh \
+    file://systemd/initialize-filesystem.service \
+"
+
+# Provide the required systemd service
+# -----
+FILES:${PN} += " \
+    /media \
+    ${sysconfdir}/systemd/system/systemd-networkd-wait-online.service.d/override.conf \
+    ${bindir}/initialize-filesystem \
+    ${systemd_unitdir}/initialize-filesystem.service \
+"
+
+RDEPENDS:${PN} += " \
+    bash \
+"
+
+inherit systemd
+
+SYSTEMD_SERVICE:${PN} += "initialize-filesystem.service"
+
+do_install:append() {
+    install -d ${D}/${bindir}
+    install -m 0775 ${S}/usr/bin/initialize-filesystem.sh ${D}/${bindir}/initialize-filesystem
+
+    install -d ${D}/${systemd_unitdir}/system
+
+    install -m 0644 ${S}/systemd/initialize-filesystem.service ${D}/${systemd_unitdir}/system
+
+    install -d ${D}/media
+
+    install -d ${D}/${sysconfdir}/systemd/user.conf.d
+    install -m 644 ${S}/defaults.conf ${D}${sysconfdir}/systemd/user.conf.d/
+
+    install -m 644 ${S}/override.conf ${D}${sysconfdir}/systemd/system/systemd-networkd-wait-online.service.d/
+}
+
+# Install the multiboot fstab
+# -----
+IMAGE_INSTALL += " \
+    multiboot-fstab \
+"
